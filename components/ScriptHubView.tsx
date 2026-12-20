@@ -1286,6 +1286,38 @@ export function ScriptHubView(props: { onImported?: () => void; tag?: number; ta
             </DisclosureGroup>
           </DisclosureGroup>
 
+          <Section header={<Text>Script-Hub 转换</Text>}>
+            <HStack spacing={10}>
+              <Image
+                systemName={conversionResult.url ? "checkmark.circle.fill" : hasSource ? "arrow.trianglehead.2.clockwise.rotate.90" : "circle.dashed"}
+                font={24}
+                foregroundStyle={conversionResult.url ? "systemGreen" : hasSource ? "systemBlue" : "secondaryLabel"}
+              />
+              <VStack alignment="leading" spacing={3} frame={{ maxWidth: "infinity", alignment: "leading" }}>
+                <Text font="headline">
+                  {conversionResult.url ? "转换已就绪" : hasSource ? "正在准备转换" : "先添加来源"}
+                </Text>
+                <Text font="caption" foregroundStyle="secondaryLabel" lineLimit={2}>
+                  {scriptHubSourceFormatLabel(sourceFormat)} → {targetLabelForPlatform(platform, sourceFormat, targetFormat)}
+                </Text>
+              </VStack>
+            </HStack>
+            <ActionButton
+              title={primaryActionTitle}
+              systemImage={primaryActionImage}
+              tint="systemGreen"
+              disabled={busy || !conversionResult.url}
+              onPress={performPrimaryAction}
+            />
+            {!conversionResult.url && hasSource ? (
+              <Text font="caption" foregroundStyle="systemOrange" lineLimit={3}>
+                {conversionResult.error || "转换链接生成中；请检查来源格式和地址。"}
+              </Text>
+            ) : null}
+            {busy ? <ProgressView progressViewStyle="circular" /> : null}
+            {status ? <Text font="caption" foregroundStyle="secondaryLabel" lineLimit={3}>{status}</Text> : null}
+          </Section>
+
           <DisclosureGroup
             title="输出设置"
             isExpanded={outputExpanded}
@@ -1500,20 +1532,6 @@ export function ScriptHubView(props: { onImported?: () => void; tag?: number; ta
             <Text font="caption" foregroundStyle="secondaryLabel" lineLimit={2}>
               {outputFilename}
             </Text>
-            <ActionButton
-              title={primaryActionTitle}
-              systemImage={primaryActionImage}
-              tint="systemGreen"
-              disabled={busy || !conversionResult.url}
-              onPress={performPrimaryAction}
-            />
-            {!conversionResult.url && hasSource ? (
-              <Text font="caption" foregroundStyle="systemOrange" lineLimit={3}>
-                {conversionResult.error || "当前来源暂时无法生成转换链接，请检查格式和地址。"}
-              </Text>
-            ) : null}
-            {busy ? <ProgressView progressViewStyle="circular" /> : null}
-            {status ? <Text font="caption" foregroundStyle="secondaryLabel" lineLimit={3}>{status}</Text> : null}
             <DisclosureGroup
               title="转换链接与其他方式"
               isExpanded={resultDetailsExpanded}
