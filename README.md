@@ -74,16 +74,9 @@ iCloud Drive/Surge/
 - 新导入模块默认保持关闭，请在 Surge 中确认内容后再启用。
 - 旧版本生成的隐藏资源可在“设置” → “清理旧私有资源”中清理；当前的 `Module`、`Script` 和根目录资源不会被删除。
 
-## Surge 高级控制
+## Surge HTTP API
 
-在“HTTP 远程控制”中可以打开“Surge 高级控制”：
-
-- Scripting 引擎开关和当前 Profile 的脚本清单；脚本清单只读，不会从这个页面执行脚本或改写 Profile。
-- 策略避让：读取代理策略并临时标记/取消自动策略组避让，仅影响 `url-test`、`fallback`、`load-balance` 和 `smart`，Surge 重启后会清空。
-- HTTP 抓包筛选：分别配置内存请求和磁盘会话的 `off`、关键词包含/排除、`pattern`、HTTP-only、隐藏 Apple/UDP/崩溃报告请求等参数。
-- 抓包会话：读取 Surge 已保存的 HTTP Capture 会话和请求数量。
-
-高级控制使用 Surge HTTP API 的 `/v1` 路径。认证默认是 `X-Key`，也可在远程控制页切换为 `Authorization: Bearer`。关闭 Scripting 会停止所有 Surge 脚本处理；开启或停止 HTTP 抓包会关闭现有连接，排查结束后应及时关闭。
+“HTTP 远程控制”保留 Surge HTTP API 的地址、端口、密码、认证方式和连接测试，用于模块管理中的模块状态同步与启停。已移除策略避让、抓包管理、脚本引擎和脚本运行控制；模块文件拉取、更新、本地化、备份、回滚和写入仍在模块管理中完成。
 
 ## Script-Hub 转换
 

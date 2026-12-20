@@ -1292,6 +1292,7 @@ export function HomeView(props: { refreshToken?: number; tag?: number; tabItem?:
           if (idx >= total) return
 
           const m = downloadable[idx]
+          setStage(`处理中 ${idx + 1}/${total}：${m.name}`)
           const linkPrefix = await detectLinkPrefix(m)
           let sourceContent = sourceContents?.get(moduleKey(m))
           // A converter URL is not a stable module download endpoint. For

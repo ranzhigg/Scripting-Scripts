@@ -1,6 +1,5 @@
 import {
   Button,
-  Divider,
   DisclosureGroup,
   Form,
   HStack,
@@ -526,6 +525,7 @@ export function ScriptHubView(props: { onImported?: () => void; tag?: number; ta
     runtime: false,
   })
   const [clientExpanded, setClientExpanded] = useState(false)
+  const [resultDetailsExpanded, setResultDetailsExpanded] = useState(false)
 
   const categories = cfg.categories ?? []
   const categoryOptions = useMemo(() => [
@@ -1373,36 +1373,6 @@ export function ScriptHubView(props: { onImported?: () => void; tag?: number; ta
             <Toggle title="启用 jq 转换兼容" value={enableJQ} onChanged={setEnableJQ} />
           </DisclosureGroup>
 
-          <Section header={<Text>快速操作</Text>}>
-            <HStack spacing={10} padding={{ top: 4, bottom: 4 }}>
-              <Image
-                systemName={hasSource ? "checkmark.circle.fill" : "circle.dashed"}
-                font={28}
-                foregroundStyle={hasSource ? "systemGreen" : "secondaryLabel"}
-              />
-              <VStack alignment="leading" spacing={3} frame={{ maxWidth: "infinity", alignment: "leading" }}>
-                <Text font="headline">{hasSource ? "已准备好转换" : "等待来源内容"}</Text>
-                <Text font="caption" foregroundStyle="secondaryLabel" lineLimit={3}>
-                  {hasSource
-                    ? `${scriptHubSourceFormatLabel(sourceFormat)} → ${targetLabelForPlatform(platform, sourceFormat, targetFormat)} · ${outputFilename}`
-                    : "先填写来源链接或粘贴本地文本，再选择目标平台"}
-                </Text>
-              </VStack>
-            </HStack>
-            <ActionButton
-              title={primaryActionTitle}
-              systemImage={primaryActionImage}
-              tint="systemGreen"
-              disabled={busy || !conversionResult.url}
-              onPress={performPrimaryAction}
-            />
-            {!conversionResult.url && hasSource ? (
-              <Text font="caption" foregroundStyle="systemOrange" lineLimit={3}>
-                {conversionResult.error || "当前来源暂时无法生成转换链接，请检查格式和地址。"}
-              </Text>
-            ) : null}
-          </Section>
-
           <DisclosureGroup
             title="高级转换参数"
             isExpanded={advancedExpanded}
@@ -1516,94 +1486,58 @@ export function ScriptHubView(props: { onImported?: () => void; tag?: number; ta
                 font={16}
                 foregroundStyle={conversionResult.url ? "systemGreen" : "secondaryLabel"}
               />
-              <Text font="caption" foregroundStyle="secondaryLabel" lineLimit={2}>
-                {conversionResult.url ? "转换链接已根据当前选项实时生成" : "填写来源后会在这里生成转换链接"}
+              <Text font="headline" lineLimit={1}>
+                {conversionResult.url ? "已准备好" : hasSource ? "正在生成转换链接" : "等待来源内容"}
               </Text>
               <Spacer />
               <Text font="caption2" foregroundStyle={targetCanWriteToSurge ? "systemGreen" : targetCanQuickImport ? "systemBlue" : "systemOrange"}>
                 {targetCanWriteToSurge ? "可写入" : targetCanQuickImport ? "可导入" : "需复制"}
               </Text>
             </HStack>
-            <VStack
-              alignment="leading"
-              spacing={4}
-              padding={{ top: 8, bottom: 8, leading: 10, trailing: 10 }}
-            >
-            {conversionResult.error ? (
-              <Text foregroundStyle="systemRed" lineLimit={4}>{conversionResult.error}</Text>
-            ) : (
-              <Text font="caption2" foregroundStyle="secondaryLabel" lineLimit={5}>
-                {conversionResult.url || "填写来源链接后生成转换链接"}
-              </Text>
-            )}
-            </VStack>
-            <Divider />
-            <HStack spacing={8}>
-              <ActionButton
-                title="打开结果"
-                systemImage="safari"
-                tint="systemBlue"
-                disabled={busy || !conversionResult.url}
-                onPress={openResult}
-              />
-              <ActionButton
-                title="预览结果"
-                systemImage="doc.text.magnifyingglass"
-                tint="systemPurple"
-                disabled={busy || !conversionResult.url}
-                onPress={openPreview}
-              />
-            </HStack>
-            <HStack spacing={8}>
-              <ActionButton
-                title="复制转换"
-                systemImage="doc.on.doc"
-                tint="systemOrange"
-                disabled={busy || !conversionResult.url}
-                onPress={copyConversionURL}
-              />
-              <ActionButton
-                title={targetCanWriteToSurge ? "再次写入" : targetCanQuickImport ? "导入目标" : "复制目标"}
-                systemImage={targetCanWriteToSurge ? "arrow.down.doc.fill" : targetCanQuickImport ? "arrow.up.forward.app" : "doc.on.clipboard"}
-                tint="systemGreen"
-                disabled={busy || !conversionResult.url}
-                onPress={performPrimaryAction}
-              />
-            </HStack>
             <Text font="caption" foregroundStyle="secondaryLabel" lineLimit={2}>
               {scriptHubSourceFormatLabel(sourceFormat)} → {targetLabelForPlatform(platform, sourceFormat, targetFormat)}
             </Text>
+            <Text font="caption" foregroundStyle="secondaryLabel" lineLimit={2}>
+              {outputFilename}
+            </Text>
+            <ActionButton
+              title={primaryActionTitle}
+              systemImage={primaryActionImage}
+              tint="systemGreen"
+              disabled={busy || !conversionResult.url}
+              onPress={performPrimaryAction}
+            />
+            {!conversionResult.url && hasSource ? (
+              <Text font="caption" foregroundStyle="systemOrange" lineLimit={3}>
+                {conversionResult.error || "当前来源暂时无法生成转换链接，请检查格式和地址。"}
+              </Text>
+            ) : null}
             {busy ? <ProgressView progressViewStyle="circular" /> : null}
             {status ? <Text font="caption" foregroundStyle="secondaryLabel" lineLimit={3}>{status}</Text> : null}
-            <Menu
-              label={(
-                <HStack spacing={6} frame={{ maxWidth: "infinity", minHeight: 38, alignment: "center" }}>
-                  <Image systemName="arrow.up.forward.app" font={15} foregroundStyle="systemBlue" />
-                  <Text foregroundStyle="systemBlue">更多导入与复制</Text>
-                </HStack>
-              )}
-              disabled={busy || !conversionResult.url}
-              buttonStyle="bordered"
-              tint="systemBlue"
-              frame={{ maxWidth: "infinity", minHeight: 40 }}
+            <DisclosureGroup
+              title="转换链接与其他方式"
+              isExpanded={resultDetailsExpanded}
+              onChanged={(expanded: boolean) => setResultDetailsExpanded(expanded)}
             >
-              <Button
-                title={targetCanQuickImport ? "导入 " + selectedPlatform.label : "复制 " + selectedPlatform.label + " 结果"}
-                systemImage={targetCanQuickImport ? "arrow.down.circle" : "doc.on.clipboard"}
-                action={() => { void performPrimaryAction() }}
-              />
-              {targetFormat === "surge-module" ? <>
-                <Button title="导入 Surge（远程模块）" systemImage="arrow.down.circle" action={() => { void openClientImport("surge") }} />
-                <Button title="导入 Egern 模块" systemImage="arrow.down.circle" action={() => { void openClientImport("egern") }} />
-              </> : null}
-              {(platform === "quantumult-x" || platform === "loon") ? (
-                <Button title="导入 Quantumult X / Loon" systemImage="arrow.down.circle" disabled={!targetCanQuickImport} action={() => { void openClientImport("target") }} />
-              ) : null}
-              <Button title="导入 Scriptable" systemImage="square.and.arrow.down" action={() => { void openClientImport("scriptable") }} />
-              <Button title="导入 Scripting（本地模块）" systemImage="square.and.arrow.down" disabled={!scriptingScriptName.trim()} action={() => { void openClientImport("scripting") }} />
-              <Button title="复制原始来源" systemImage="doc.on.clipboard" action={() => { void copySource() }} />
-              <Button title="复制转换链接" systemImage="doc.on.doc" action={() => { void copyConversionURL() }} />
-            </Menu>
+              <Text font="caption2" foregroundStyle="secondaryLabel" lineLimit={5}>
+                {conversionResult.error || conversionResult.url || "填写来源链接后生成转换链接"}
+              </Text>
+              <Menu label="其他导入与复制方式" disabled={busy || !conversionResult.url}>
+                <Button title="打开转换结果" systemImage="safari" action={() => { void openResult() }} />
+                <Button title="预览转换结果" systemImage="doc.text.magnifyingglass" action={() => { void openPreview() }} />
+                {targetFormat === "surge-module" ? <>
+                  <Button title="导入 Surge（远程模块）" systemImage="arrow.down.circle" action={() => { void openClientImport("surge") }} />
+                  <Button title="导入 Egern 模块" systemImage="arrow.down.circle" action={() => { void openClientImport("egern") }} />
+                </> : null}
+                {(platform === "quantumult-x" || platform === "loon") ? (
+                  <Button title="导入 Quantumult X / Loon" systemImage="arrow.down.circle" disabled={!targetCanQuickImport} action={() => { void openClientImport("target") }} />
+                ) : null}
+                <Button title="导入 Scriptable" systemImage="square.and.arrow.down" action={() => { void openClientImport("scriptable") }} />
+                <Button title="导入 Scripting（本地模块）" systemImage="square.and.arrow.down" disabled={!scriptingScriptName.trim()} action={() => { void openClientImport("scripting") }} />
+                <Button title="复制原始来源" systemImage="doc.on.clipboard" action={() => { void copySource() }} />
+                <Button title="复制转换链接" systemImage="doc.on.doc" action={() => { void copyConversionURL() }} />
+              </Menu>
+            </DisclosureGroup>
           </Section>
 
           {conversionResult.url && targetFormat === "surge-module" && platform !== "scripting" ? (

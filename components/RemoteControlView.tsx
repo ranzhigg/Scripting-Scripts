@@ -15,7 +15,6 @@ import {
 
 import { loadConfig, saveConfig, type AppConfig } from "../utils/config"
 import { testRemoteConnection } from "../utils/remote_control"
-import { SurgeToolsView } from "./SurgeToolsView"
 
 export function RemoteControlView(props: {
   initial?: AppConfig
@@ -143,16 +142,8 @@ export function RemoteControlView(props: {
               }}
             />
             <Text font="caption" foregroundStyle="secondaryLabel">
-              使用 Surge HTTP API 的模块状态接口进行测试，不会修改模块开关。默认使用 X-Key；Bearer 适用于只方便发送 Authorization 的环境。
+              用于测试 Surge HTTP API 连接，并同步读取或切换已安装模块状态。默认使用 X-Key；Bearer 适用于只方便发送 Authorization 的环境。
             </Text>
-            <Button
-              title="Surge 高级控制"
-              systemImage="slider.horizontal.3"
-              action={() => {
-                HapticFeedback.mediumImpact()
-                void Navigation.present({ element: <SurgeToolsView initial={cfg} /> })
-              }}
-            />
           </Section>
         </Form>
       </VStack>

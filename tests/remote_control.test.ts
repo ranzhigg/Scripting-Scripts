@@ -1,9 +1,7 @@
 import {
-  fetchAvoidedPolicies,
-  fetchCaptureFilters,
-  fetchSurgePolicies,
+  fetchEnabledModuleNames,
   getRemoteAPIURL,
-  setPolicyAvoided,
+  setRemoteModuleEnabled,
 } from "../utils/remote_control"
 
 const cfg: any = {
@@ -13,7 +11,7 @@ const cfg: any = {
   remoteAuthMode: "x-key",
 }
 
-if (getRemoteAPIURL(cfg, "/policies") !== "https://127.0.0.1:6171/v1/policies") {
+if (getRemoteAPIURL(cfg, "/modules") !== "https://127.0.0.1:6171/v1/modules") {
   throw new Error("Surge API path was not normalized")
 }
 if (getRemoteAPIURL({ ...cfg, remoteHost: "https://127.0.0.1:6171", remotePort: "" }, "/modules") !== "https://127.0.0.1:6171/v1/modules") {
@@ -24,36 +22,28 @@ const calls: { url: string; init: any }[] = []
 const previousFetch = (globalThis as any).fetch
 ;(globalThis as any).fetch = async (url: string, init: any) => {
   calls.push({ url, init })
-  if (url.endsWith("/policies")) {
-    return { ok: true, status: 200, json: async () => ({ proxies: ["Proxy A"] }) }
+  if (init.method === "GET") {
+    return { ok: true, status: 200, json: async () => ({ enabled: ["Module A", "Module B"] }) }
   }
-  if (url.endsWith("/policies/avoided")) {
-    if (init.method === "GET") return { ok: true, status: 200, json: async () => ({ policies: [] }) }
-    const body = JSON.parse(init.body)
-    return { ok: true, status: 200, json: async () => ({ policies: body.avoided ? [body.policy_name] : [] }) }
-  }
-  return { ok: true, status: 200, json: async () => ({ active: "in-memory", filters: {} }) }
+  return { ok: true, status: 200, json: async () => ({}) }
 }
 
 async function run() {
   try {
-    const policies = await fetchSurgePolicies(cfg)
-    if (policies.proxies?.[0] !== "Proxy A") throw new Error("policies response was not decoded")
+    const enabled = await fetchEnabledModuleNames(cfg)
+    if (!enabled.has("Module A") || enabled.size !== 2) throw new Error("module state response was not decoded")
 
-    const avoided = await fetchAvoidedPolicies(cfg)
-    if (avoided.size !== 0) throw new Error("avoided policies response was not decoded")
+    await setRemoteModuleEnabled(cfg, "Module A", false)
+    const moduleWrite = calls.find((call) => call.init.method === "POST")
+    const moduleBody = moduleWrite ? JSON.parse(moduleWrite.init.body) : undefined
+    if (!moduleWrite || moduleBody?.["Module A"] !== false) {
+      throw new Error("module state update was not sent")
+    }
+    if (moduleWrite.init.headers?.["X-Key"] !== "test-key") throw new Error("X-Key header was not sent")
 
-    const next = await setPolicyAvoided(cfg, "Proxy A", true)
-    if (!next.has("Proxy A")) throw new Error("policy avoidance request was not applied")
-
-    await fetchCaptureFilters(cfg)
-    const moduleRequest = calls.find((call) => call.url.endsWith("/policies") && call.init.method === "GET")
-    if (moduleRequest?.init.headers?.["X-Key"] !== "test-key") throw new Error("X-Key header was not sent")
-    await fetchSurgePolicies({ ...cfg, remoteAuthMode: "bearer" })
-    const bearerCalls = calls.filter((call) => call.url.endsWith("/policies") && call.init.method === "GET")
-    const bearerRequest = bearerCalls[bearerCalls.length - 1]
-    if (bearerRequest?.init.headers?.Authorization !== "Bearer test-key") throw new Error("Bearer header was not sent")
-    console.log("remote_control: ok")
+    await fetchEnabledModuleNames({ ...cfg, remoteAuthMode: "bearer" })
+    const bearerRead = calls[calls.length - 1]
+    if (bearerRead.init.headers?.Authorization !== "Bearer test-key") throw new Error("Bearer header was not sent")
   } finally {
     ;(globalThis as any).fetch = previousFetch
   }
