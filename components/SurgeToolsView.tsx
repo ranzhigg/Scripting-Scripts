@@ -21,14 +21,19 @@ import {
   fetchCaptureEnabled,
   fetchCaptureFilters,
   fetchCaptureSessions,
+  fetchScriptingEnabled,
+  fetchSurgeScripts,
   fetchSurgePolicies,
+  runSurgeCronScript,
   setCaptureEnabled,
   setCaptureFilter,
   setPolicyAvoided,
+  setScriptingEnabled,
   type CaptureFilter,
   type CaptureFilterScope,
   type CaptureFilterType,
   type CaptureSession,
+  type SurgeScript,
 } from "../utils/remote_control"
 
 const FILTER_TYPES: CaptureFilterType[] = ["off", "with-keywords", "without-keywords", "pattern"]
@@ -71,6 +76,9 @@ export function SurgeToolsView(props: { initial: AppConfig }) {
   })
   const [captureEnabled, setCaptureEnabledState] = useState(false)
   const [sessions, setSessions] = useState<CaptureSession[]>([])
+  const [scriptingEnabled, setScriptingEnabledState] = useState(false)
+  const [scripts, setScripts] = useState<SurgeScript[]>([])
+  const [scriptListAvailable, setScriptListAvailable] = useState(false)
   const [keywordsText, setKeywordsText] = useState("")
   const [status, setStatus] = useState("正在读取 Surge 能力…")
   const [busy, setBusy] = useState(false)
@@ -80,16 +88,25 @@ export function SurgeToolsView(props: { initial: AppConfig }) {
     setBusy(true)
     try {
       const policyResult = await fetchSurgePolicies(cfg)
-      const [avoidedResult, filtersResult, captureResult, sessionResult] = await Promise.all([
+      const [avoidedResult, filtersResult, captureResult, sessionResult, scriptingResult, scriptsResult] = await Promise.all([
         fetchAvoidedPolicies(cfg).catch(() => null),
         fetchCaptureFilters(cfg).catch(() => null),
         fetchCaptureEnabled(cfg).catch(() => null),
         fetchCaptureSessions(cfg).catch(() => null),
+        fetchScriptingEnabled(cfg).catch(() => null),
+        fetchSurgeScripts(cfg).catch(() => null),
       ])
       setPolicies(Array.from(new Set((policyResult.proxies ?? []).map((item) => String(item).trim()).filter(Boolean))))
       if (avoidedResult) setAvoided(avoidedResult)
       if (captureResult !== null) setCaptureEnabledState(captureResult)
       if (sessionResult) setSessions(sessionResult)
+      if (scriptingResult !== null) setScriptingEnabledState(scriptingResult)
+      if (scriptsResult !== null) {
+        setScripts(scriptsResult)
+        setScriptListAvailable(true)
+      } else {
+        setScriptListAvailable(false)
+      }
       if (filtersResult) setFilters(filtersResult.filters ?? {})
       const nextFilter = filtersResult?.filters?.[scope]
       if (nextFilter) {
@@ -101,6 +118,8 @@ export function SurgeToolsView(props: { initial: AppConfig }) {
         filtersResult ? "" : "抓包筛选",
         captureResult === null ? "抓包开关" : "",
         sessionResult ? "" : "抓包会话",
+        scriptingResult === null ? "Scripting 开关" : "",
+        scriptsResult ? "" : "脚本列表",
       ].filter(Boolean)
       setStatus(`已连接 · 策略 ${policyResult.proxies?.length ?? 0} 个 · 保存的抓包会话 ${sessionResult?.length ?? 0} 个${unsupported.length ? ` · 当前 Surge 不支持或未开放：${unsupported.join("、")}` : ""}`)
     } catch (e: any) {
@@ -162,6 +181,48 @@ export function SurgeToolsView(props: { initial: AppConfig }) {
     }
   }
 
+  async function toggleScripting(value: boolean) {
+    if (busy) return
+    if (!value) {
+      const confirmed = await Dialog.confirm({
+        title: "关闭 Surge Scripting？",
+        message: "关闭后，Surge 中所有脚本类型都会停止处理，包括请求重写、事件和定时脚本。",
+      })
+      if (!confirmed) return
+    }
+    setBusy(true)
+    try {
+      const applied = await setScriptingEnabled(cfg, value)
+      setScriptingEnabledState(applied)
+      setStatus(applied ? "Surge Scripting 已开启" : "Surge Scripting 已关闭")
+    } catch (e: any) {
+      setStatus(`Scripting 开关失败：${String(e?.message ?? e)}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function runCronScript(script: SurgeScript) {
+    if (busy) return
+    const confirmed = await Dialog.confirm({
+      title: "运行 Surge 定时脚本？",
+      message: `${script.name}\n\n脚本可能发起网络请求、写入持久化数据或发送通知。确认后会立即在 Surge 中运行。`,
+    })
+    if (!confirmed) return
+    setBusy(true)
+    try {
+      const result = await runSurgeCronScript(cfg, script.name)
+      const output = typeof result === "string" ? result : JSON.stringify(result, null, 2)
+      await Dialog.alert({ title: `${script.name} 已运行`, message: String(output ?? "完成").slice(0, 6000) || "完成" })
+      setStatus(`已运行定时脚本：${script.name}`)
+    } catch (e: any) {
+      await Dialog.alert({ title: `运行失败：${script.name}`, message: String(e?.message ?? e) })
+      setStatus(`运行脚本失败：${script.name}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   function changeScope(nextScope: CaptureFilterScope) {
     setScope(nextScope)
     const nextFilter = filters[nextScope]
@@ -193,6 +254,31 @@ export function SurgeToolsView(props: { initial: AppConfig }) {
             <Text font="caption" foregroundStyle="systemOrange" lineLimit={4}>
               开启或停止抓包会关闭现有连接；只在排查请求时使用，完成后及时关闭。
             </Text>
+          </Section>
+
+          <Section
+            header={<Text>Scripting</Text>}
+            footer={<Text font="caption" foregroundStyle="secondaryLabel">开关控制 Surge 的脚本引擎。列表只读取当前 Profile 声明的脚本；此处不会运行脚本或修改 Profile。</Text>}
+          >
+            <Toggle
+              title="脚本引擎"
+              value={scriptingEnabled}
+              disabled={busy}
+              onChanged={(value: boolean) => void toggleScripting(value)}
+            />
+            {scripts.length ? scripts.map((script) => (
+              <HStack key={`${script.name}:${script.type ?? ""}`}>
+                <VStack spacing={2}>
+                  <Text lineLimit={1}>{script.name}</Text>
+                  <Text foregroundStyle="secondaryLabel" lineLimit={1}>
+                    {[script.type, script.enabled === undefined ? "" : script.enabled ? "启用" : "停用"].filter(Boolean).join(" · ") || "已配置"}
+                  </Text>
+                </VStack>
+                {script.type?.toLowerCase() === "cron" ? (
+                  <Button title="运行" disabled={busy || !scriptingEnabled} action={() => void runCronScript(script)} />
+                ) : null}
+              </HStack>
+            )) : <Text foregroundStyle="secondaryLabel">{scriptListAvailable ? "当前 Profile 没有已配置的脚本" : "此 Surge 版本未开放脚本清单 API"}</Text>}
           </Section>
 
           <Section

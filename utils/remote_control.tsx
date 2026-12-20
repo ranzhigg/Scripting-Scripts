@@ -36,6 +36,12 @@ export type CaptureSession = {
   endReason?: string
 }
 
+export type SurgeScript = {
+  name: string
+  type?: string
+  enabled?: boolean
+}
+
 export type SurgePoliciesResponse = {
   proxies?: string[]
   "policy-groups"?: string[]
@@ -221,6 +227,48 @@ export async function setCaptureEnabled(cfg: AppConfig, enabled: boolean): Promi
 export async function fetchCaptureSessions(cfg: AppConfig): Promise<CaptureSession[]> {
   const data = await remoteRequest(cfg, "/capture/sessions")
   return Array.isArray(data?.sessions) ? data.sessions : []
+}
+
+export async function fetchScriptingEnabled(cfg: AppConfig): Promise<boolean> {
+  const data = await remoteRequest(cfg, "/features/scripting")
+  return !!data?.enabled
+}
+
+export async function setScriptingEnabled(cfg: AppConfig, enabled: boolean): Promise<boolean> {
+  const data = await remoteRequest(cfg, "/features/scripting", {
+    method: "POST",
+    body: { enabled },
+  })
+  return !!data?.enabled
+}
+
+export async function fetchSurgeScripts(cfg: AppConfig): Promise<SurgeScript[]> {
+  const data = await remoteRequest(cfg, "/scripting")
+  const entries = Array.isArray(data) ? data : Array.isArray(data?.scripts) ? data.scripts : []
+  return entries.flatMap((entry: unknown) => {
+    if (typeof entry === "string") {
+      const name = entry.trim()
+      return name ? [{ name }] : []
+    }
+    if (!entry || typeof entry !== "object") return []
+    const item = entry as Record<string, unknown>
+    const name = String(item.name ?? item.script_name ?? "").trim()
+    if (!name) return []
+    return [{
+      name,
+      ...(typeof item.type === "string" ? { type: item.type } : {}),
+      ...(typeof item.enabled === "boolean" ? { enabled: item.enabled } : {}),
+    }]
+  })
+}
+
+export async function runSurgeCronScript(cfg: AppConfig, scriptName: string): Promise<unknown> {
+  const name = String(scriptName ?? "").trim()
+  if (!name) throw new Error("脚本名称为空")
+  return await remoteRequest(cfg, "/scripting/cron/evaluate", {
+    method: "POST",
+    body: { script_name: name },
+  }, 60 * 1000)
 }
 
 /**

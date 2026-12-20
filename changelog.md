@@ -1,5 +1,11 @@
 # 更新日志
 
+## v4.2.25
+
+- Surge 高级控制增加 Scripting 引擎开关，并读取当前 Profile 的脚本清单。
+- 脚本面板只展示配置，不会自动执行脚本或编辑 Profile；脚本运行继续由 Surge CLI/MCP 的显式操作负责。
+- 对未提供 Scripting HTTP API 的旧版 Surge 显示能力不可用，不影响模块管理、策略避让和抓包功能。
+
 ## v4.2.24
 
 - 按 Surge HTTP API 新能力迭代远程控制：支持规范化 `/v1` 路径、X-Key/Bearer 认证和更明确的超时/错误回读。
