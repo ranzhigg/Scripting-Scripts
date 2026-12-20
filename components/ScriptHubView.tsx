@@ -1289,7 +1289,7 @@ export function ScriptHubView(props: { onImported?: () => void; tag?: number; ta
           <Section header={<Text>Script-Hub 转换</Text>}>
             <HStack spacing={10}>
               <Image
-                systemName={conversionResult.url ? "checkmark.circle.fill" : hasSource ? "arrow.trianglehead.2.clockwise.rotate.90" : "circle.dashed"}
+                systemName={conversionResult.url ? "checkmark.circle.fill" : hasSource ? "arrow.triangle.2.circlepath.circle.fill" : "circle.dashed"}
                 font={24}
                 foregroundStyle={conversionResult.url ? "systemGreen" : hasSource ? "systemBlue" : "secondaryLabel"}
               />
@@ -1540,7 +1540,18 @@ export function ScriptHubView(props: { onImported?: () => void; tag?: number; ta
               <Text font="caption2" foregroundStyle="secondaryLabel" lineLimit={5}>
                 {conversionResult.error || conversionResult.url || "填写来源链接后生成转换链接"}
               </Text>
-              <Menu label="其他导入与复制方式" disabled={busy || !conversionResult.url}>
+              <Menu
+                label={(
+                  <HStack spacing={6} frame={{ maxWidth: "infinity", minHeight: 38, alignment: "center" }}>
+                    <Image systemName="arrow.up.forward.app" font={15} foregroundStyle="systemBlue" />
+                    <Text foregroundStyle="systemBlue">其他导入与复制方式</Text>
+                  </HStack>
+                )}
+                disabled={busy || !conversionResult.url}
+                buttonStyle="bordered"
+                tint="systemBlue"
+                frame={{ maxWidth: "infinity", minHeight: 40 }}
+              >
                 <Button title="打开转换结果" systemImage="safari" action={() => { void openResult() }} />
                 <Button title="预览转换结果" systemImage="doc.text.magnifyingglass" action={() => { void openPreview() }} />
                 {targetFormat === "surge-module" ? <>
